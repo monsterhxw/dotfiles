@@ -18,7 +18,7 @@ DOMAIN-SUFFIX,unisound.com
 DOMAIN-SUFFIX,deepseek.com
 
 # AI Relay
-DOMAIN-SUFFIX,burn.hair
+# DOMAIN-SUFFIX,burn.hair
 
 # AI Welfare API
 DOMAIN-SUFFIX,elysia.h-e.top
