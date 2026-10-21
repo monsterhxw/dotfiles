@@ -1,0 +1,54 @@
+#!name=Custom
+#!desc=个人自定义模块模板：配合通用配置使用，用来叠加你自己的个性化设置。
+#!category=private
+
+# 使用方法：
+# 1. 本文件是模板，[General] 与 [Rule] 两节用我的配置作示例。按你的需要保留、改写或删除，两节互相独立。
+# 2. Shadowrocket 里 配置 > 模块 > 右上角 ➕ > 填链接下载，或 配置 > 模块 > 新建模块 粘贴保存。
+# 3. 与通用配置同时启用。
+# 模块机制说明：https://github.com/LOWERTOP/Shadowrocket/wiki#模块
+
+# 名词：
+# %APPEND% = 把值追加到主配置同名参数末尾，不会覆盖主配置已有的值。
+
+[General]
+# 这一节写你要追加的 General 参数，照示例的格式改成自己的值。不需要就整节删掉。
+# 下面的示例把 Cloudflare Gateway 的 DoH 追加到 dns-server，Gateway 只写在模块里，主配置不需要带上它。
+dns-server = %APPEND% https://<你的 Gateway 域名>/dns-query#proxy
+# General 参数的完整列表：https://github.com/LOWERTOP/Shadowrocket/wiki#通用参数
+
+[Rule]
+# 这一节写你要补的规则，按需增删。模块规则排在配置文件规则前面，先匹配。规则集别用 qq.com 这类宽后缀，会把子域提前匹配走，配置文件里针对这些子域的规则不再生效，比如针对 dns.weixin.qq.com 的拦截规则。
+# 规则类型与策略的完整列表：https://github.com/LOWERTOP/Shadowrocket/wiki#规则类型
+# 扩展匹配与预匹配的官方说明：
+#   https://manual.nssurge.com/rules/domain.html
+#   https://manual.nssurge.com/rules/overview.html
+
+# 三条规则集示例，都在公开仓库。不需要就删掉对应行。
+RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/CustomReject.list,REJECT
+RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/CustomDirect.list,DIRECT
+RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/Docker/RegistryMirror.list,DIRECT
+
+# 单条规则示例，取消注释并替换 <>。每行写 规则类型,匹配内容,策略，可选参数加在最后。
+# 规则类型：
+#   DOMAIN          匹配完整域名
+#   DOMAIN-SUFFIX   匹配域名及其子域
+#   IP-CIDR         匹配 IP 段
+# 策略：
+#   PROXY           走代理
+#   DIRECT          直连
+#   REJECT          拒绝
+#   <分组名>        配置文件里的分组，也可以填在这里
+# REJECT 变体：
+#   REJECT-TINYGIF  返回 1 像素图片
+#   REJECT-DICT     返回空 JSON
+#   REJECT-DROP     直接丢包，App 会等到超时
+# 可选参数：
+#   no-resolve         IP 规则默认会让域名请求先做一次本地 DNS 解析，用来判断是否命中。加上后跳过这次解析，域名不在本地曝光。
+#   extended-matching  有时 App 不查 DNS，直接连 IP（用缓存、HTTPDNS 或写死的 IP）。这种连接规则只看得到 IP，匹配不了域名规则。但 HTTPS 握手时会带上要访问的域名（SNI），明文 HTTP 请求头里也有（Host）。加这个参数后，域名规则也拿这两处的域名来匹配。Shadowrocket 默认已经匹配 SNI，这个参数让 Host 也参与。
+#   pre-matching       只用于 REJECT 类策略。普通规则要等连接进来后从上往下比对；加了它，规则在更早的阶段就检查，优先级最高，被拒的请求开销最小。
+# DOMAIN-SUFFIX,<你的域名>,PROXY
+# DOMAIN-SUFFIX,<你的域名>,<分组名>
+# DOMAIN,<广告域名>,REJECT-TINYGIF
+# IP-CIDR,<网段CIDR>,DIRECT,no-resolve
+# DOMAIN,<明文 HTTP 广告域名>,REJECT,extended-matching,pre-matching

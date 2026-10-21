@@ -1,0 +1,88 @@
+#!name=LAN Bypass
+#!desc=让访问内网的流量绕过 Shadowrocket（bypass），应用与内网服务器直接建立连接：内网地址跳过系统代理，内网 IP 段不进 TUN，内网域名返回真实 IP（非 Fake-IP）并指定由正确的 DNS 解析；另附封 DoH 网络下直连域名改走明文 DNS 的 ssid 写法。启用前替换所有 <> 占位。填写后含内网信息，建议保存在仅自己可见的地方（secret gist / 私有仓库）。
+#!category=private
+
+# 使用方法：
+# 1. 替换所有 <> 占位，按注释取消需要的行。
+# 2. Shadowrocket 里 配置 > 模块 > 右上角 ➕ > 填链接下载，或 配置 > 模块 > 新建模块 粘贴保存。
+# 3. 全局路由须为「配置」（或「场景」里设为配置），否则不按规则分流，本模块不生效。
+
+# 名词：
+# TUN = Shadowrocket 创建的虚拟网卡，应用发出的 IP 包默认都被路由到它，由 Shadowrocket 接管处理。
+# Fake-IP = Shadowrocket 对域名返回的占位 IP（198.18.x.x），App 连它即把连接交给 Shadowrocket。
+# bypass（应用直连）= 应用的 IP 包不进 TUN，直接从物理网卡发出，应用与服务器是同一条 TCP 连接，Shadowrocket 不在路径上，本模板的目标。
+# DIRECT（代理直连）= 应用只与 Shadowrocket 建立 TCP 连接，Shadowrocket 再另起一条 TCP 连服务器，Shadowrocket 是中转。
+# %APPEND% = 把值追加到主配置同名参数末尾，不会覆盖主配置已有的值。
+
+# 先按访问内网的方式对号入座，确定要改的配置（[Rule] 兜底所有场景都可选加）：
+#
+#   访问方式                        必改                                                                        可选
+#   ------------------------------  --------------------------------------------------------------------------  --------
+#   直接连内网 IP（无域名）          skip-proxy 补网段 + tun-excluded-routes 补 IP 段                             [Rule]
+#   内网域名，公网 DNS 能正确解析    skip-proxy 补域名 + tun-excluded-routes 补 IP 段 + always-real-ip             [Rule]
+#   内网域名，公网 DNS 解析不了      skip-proxy 补域名 + tun-excluded-routes 补 IP 段 + always-real-ip + [Host]     [Rule]
+
+# 四处配置各解决一个问题：
+#   skip-proxy            哪些地址不走系统代理
+#   tun-excluded-routes   哪些 IP 段不进 TUN
+#   always-real-ip        允不允许返回真实 IP
+#   [Host]                真实 IP 从哪来
+# 哪个场景要配哪几个，见上面的表格。
+
+[General]
+# Shadowrocket 接管流量有两个入口：
+#   proxy 入口：跟随系统代理的应用（浏览器等）把请求交给 Shadowrocket，由 Shadowrocket 从物理网卡直接发起新连接，连目标服务器或代理节点，不经过 TUN。
+#   TUN 入口：  自己开 socket 的应用（Java/Go/Python）直接发出 IP 包，由路由送进 TUN。
+# 走 proxy 入口时，应用只连到 Shadowrocket，无法 bypass。这类应用不会发出访问内网 IP 的包，配 tun-excluded-routes 也没有用。
+# skip-proxy 把内网地址加进系统代理的例外列表，这类应用就会跳过代理，改为直接发出 IP 包。但这些 IP 包默认会被 TUN 入口接管，所以是否 bypass，由 tun-excluded-routes 决定。
+# 请检查主配置的 skip-proxy 是否已包含你公司的网段/域名，没有就取消注释补在这里；网段写 CIDR（如 203.0.113.0/24），域名直接写（*.域名 覆盖子域名），多个逗号并列，例如：
+#   skip-proxy = %APPEND% 203.0.113.0/24, *.corp.example.com
+# skip-proxy = %APPEND% <公司网段CIDR或内网域名>
+
+# Shadowrocket 接管时把默认路由（0.0.0.0/0）指向 TUN，结果是没有更具体路由的 IP 包（如 proxy 入口中转发出的连接除外，由 Shadowrocket 绑定物理网卡发出）都会进 TUN。tun-excluded-routes 就是解决它的：列在里面的 IP 段会获得一条指向物理网卡的例外路由，发往这些段的包不再被 Shadowrocket 接管，直接从物理网卡发出。
+# 请检查主配置的 tun-excluded-routes 是否已包含你公司的 IP 段，没有就取消注释补在这里。
+# CIDR 写法：IP/前缀长度，如 203.0.113.0/24 表示网络地址为 203.0.113.0、前缀长度 24 的网络，覆盖 203.0.113.0 ~ 203.0.113.255；单个 IPv4 地址写 x.x.x.x/32（IPv6 写 xxxx::xxxx/128）；多个段逗号并列，例如：
+#   tun-excluded-routes = %APPEND% 100.64.0.0/10, 203.0.113.0/24
+# tun-excluded-routes = %APPEND% <公司IP段CIDR>
+
+# 域名默认返回 Fake-IP，应用拿到后去连这个假地址，IP 包的目的地址就是 Fake-IP，只能匹配到 Shadowrocket 的 TUN 路由，必然进入 TUN 交给 Shadowrocket 处理；要让内网域名走 bypass，必须让它返回真实 IP。
+# 「是否返回真实 IP」由 always-real-ip 决定，[Host] 管不了它：不设置 always-real-ip 时，即使 [Host] 里写了映射，应用拿到的仍然是 Fake-IP（实测）。
+# 直接连内网 IP 的场景不需要 always-real-ip。
+# 通配 *.域名 覆盖该域名的全部子域名；多个域名（含多家公司/学校）逗号并列，例如：
+#   always-real-ip = %APPEND% *.corp.example.com, *.lab.example.org
+# always-real-ip = %APPEND% *.<内网域名>
+
+# 内网域名返回的是私网 IP（10.x / 192.168.x 等），Shadowrocket 默认把「解析结果是私网 IP」当成域名被劫持，丢弃应答并强制走代理，打开这项才会接受私网答案。场景二、三依赖它。
+private-ip-answer = true
+
+[Host]
+# always-real-ip 只让内网域名返回真实 IP，但这个 IP 从哪来还没解决。公网 DNS 解析不出或答案不对时，内网域名拿到的仍是错误结果，bypass 无从谈起，所以要指定由谁来解析。公网 DNS 能正确解析则不用配 [Host]。
+# 一、公网 DNS 能解析该域名且返回正确的内网 IP：什么都不用配，可先用 dig 验证；注意公网能解析不等于答案可用，有些域名公网返回的是公网入口 IP，内网直连要走内网段，属于情况二。
+# 二、公司有内网 DNS 服务器：用 server: 指定内网 DNS 服务器的 IP，由该服务器解析内网域名，例如：
+#   *.gitlab.corp.example.com = server:10.1.0.53
+# 三、没有 DNS 服务器，只知道内网域名对应服务器的 IP：把域名直接映射到该 IP（效果同写 hosts）；注意通配 *.<域名> 会把全部子域名都映射到同一个 IP，只有服务都在同一台服务器（或同一网关）上时才适用，否则按具体子域名逐条写，例如：
+#   *.web.corp.example.com = 10.1.2.30
+#   api.web.corp.example.com = 10.1.2.31
+# 根据上述情况，自行取消对应一行的注释并替换 <> 占位：
+# *.<内网域名> = server:<内网DNS服务器IP>
+# *.<内网域名> = <内网服务器IP>
+
+# 附：封 DoH 的网络（公司、学校等），与内网无关。直连域名的 DNS 若配置为 DoH 等加密 DNS，在这类网络里会整体解析失败，表现为能上国外、不能上国内。ssid: 行只在连上指定 Wi-Fi 时生效，把该网络下直连域名的解析改走明文 DNS。任选一行启用，替换 <> 内的值。
+# system：iPhone 上 = 该网络下发的 DNS（公司 Wi-Fi 下即公司 DNS）；Mac 上若手动指定过 DNS，则是手动值而非公司 DNS。
+# ssid:<公司WiFi名> = server:system
+# Mac 要公司 DNS 须写 IP（问 IT 或看 DHCP）：
+# ssid:<公司WiFi名> = server:<公司DNS IP>
+# 公司只封 DoH、放行对外 UDP/53 时用公共 DNS 明文：
+# ssid:<公司WiFi名> = server:223.5.5.5,119.29.29.29
+# 不确定公司封什么时用混写（公共明文与系统 DNS 并发发出，谁先答用谁）：
+# ssid:<公司WiFi名> = server:223.5.5.5,system
+
+[Rule]
+# 可选兜底：上面的配置漏了任何一项，内网请求就会进入 Shadowrocket 的规则引擎。主配置的规则都不命中它，最后落到 FINAL（通常是代理），内网地址泄露给节点，请求也连不通。两个入口都可能漏：
+#   proxy 入口：内网地址没进 skip-proxy，或应用不认系统代理例外，请求照样交给 Shadowrocket 中转。
+#   TUN 入口：  内网域名没进 always-real-ip（应用拿到 Fake-IP），或公司 IP 段没进 tun-excluded-routes（包的目的地址是真实 IP），两种情况都会进 TUN。
+# 模块规则优先于主配置，这两条会先被检查，让漏进来的连接按 DIRECT 代理直连处理：不是 bypass，但内网地址不再出外网。
+# DOMAIN-SUFFIX 匹配域名：TLS 与 HTTP 流量即使只有真实 IP，也能靠默认开启的 SNI、Host 头匹配认出域名；没有域名的流量由 IP-CIDR 匹配（IPv6 段用 IP-CIDR6），no-resolve 让域名请求跳过它、不触发 DNS 查询。
+# DOMAIN-SUFFIX,<内网域名>,DIRECT
+# IP-CIDR,<公司IP段CIDR>,DIRECT,no-resolve
+# IP-CIDR6,<公司IPv6段>,DIRECT,no-resolve
