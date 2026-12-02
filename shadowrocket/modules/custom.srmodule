@@ -1,5 +1,5 @@
 #!name=Custom
-#!desc=私有内容模块：Cloudflare Gateway 的 DoH 追加到 dns-server，加三条自定义规则集。配合通用配置 lazy_group_no_dns_leak.conf 使用。
+#!desc=私有内容模块：Cloudflare Gateway 的 DoH 追加到 dns-server，叠加自定义规则集。配合通用配置 lazy_group_no_dns_leak.conf 使用。
 #!category=private
 
 # 用法：Shadowrocket > 配置 > 模块 > 新建模块，粘贴保存；与通用配置同时启用。
@@ -11,5 +11,6 @@ dns-server = %APPEND% https://fzvc3k9zmy.cloudflare-gateway.com/dns-query#proxy
 [Rule]
 # 模块规则先于配置文件规则。别在这里加 qq.com 这类宽后缀，会挡住配置文件里针对子域的规则，比如 BlockHttpDNS 对 dns.weixin.qq.com 的拦截。
 RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/CustomReject.list,REJECT
+RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/BiliBili/PCDN.list,REJECT
 RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/CustomDirect.list,DIRECT
 RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/Docker/RegistryMirror.list,DIRECT
