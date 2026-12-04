@@ -11,6 +11,6 @@ dns-server = %APPEND% https://fzvc3k9zmy.cloudflare-gateway.com/dns-query#proxy
 [Rule]
 # 模块规则先于配置文件规则。别在这里加 qq.com 这类宽后缀，会挡住配置文件里针对子域的规则，比如 BlockHttpDNS 对 dns.weixin.qq.com 的拦截。
 RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/CustomReject.list,REJECT
-RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/BiliBili/PCDN.list,REJECT
+# RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/BiliBili/PCDN.list,REJECT
 RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/CustomDirect.list,DIRECT
 RULE-SET,https://raw.githubusercontent.com/monsterhxw/dotfiles/refs/heads/main/shadowrocket/ruleset/Docker/RegistryMirror.list,DIRECT
