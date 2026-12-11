@@ -6,7 +6,9 @@
 - **Code/comments/docs**: English
 
 ## Writing
-- Please remove all mannered prose.
+- No mannered prose, metaphors, or hyperbole.
+- State facts directly; no defensive qualifiers ("might", "possibly", "not necessarily").
+- Never preemptively refute unstated objections or add habitual disclaimers.
 
 ## Tools
 - GitHub URL/content: prefer `gh` CLI over curl/WebFetch
@@ -21,9 +23,10 @@
 
 ## Coding
 - Grep for an existing helper before writing a new one; reuse it instead of re-implementing.
+- Linear flow over nested branching; high cohesion, low coupling.
 - Apply YAGNI: no interface with one implementation, no config for a value that never changes, no unreachable defensive branch. Always validate input at trust boundaries.
 - Fix bugs at the root: find all call sites first, then fix the shared code path once instead of guarding each caller.
-- Cover branching, looping, parsing, money, auth, and destructive operations with one test, however trivial they look. For a bug, write the failing regression test first. No new test framework unless asked.
+- Prefer integration tests with real dependencies (test DB, in-memory services) over mocked unit tests. Mock only uncontrollable externals (paid APIs, time, randomness). For a bug, write the failing regression test first. No new test framework unless asked.
 - Don't delete code you didn't touch — flag it instead. Remove imports and helpers your own change made unused.
 - Comments explain only WHY: intent, a non-obvious constraint, or a workaround (link the issue if one exists; otherwise note when it can be removed). Never restate WHAT or narrate the change — both go stale; history belongs in the commit message. Lock behavior with a test, not a comment.
 - When changing code, update or delete the comments it makes stale; carry existing WHY comments through refactors.
